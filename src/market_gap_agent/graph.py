@@ -36,6 +36,7 @@ from .models import (
     SourceDocument,
     SourceFailure,
 )
+from .progress import get_progress_logger
 from .report import write_reports
 from .sources.base import SourceAdapter, SourceResult
 from .sources.crawl4ai_source import Crawl4AIWebSource
@@ -43,6 +44,8 @@ from .sources.hackernews import HackerNewsSource
 from .sources.reddit import RedditSource
 from .storage import DocumentStore
 from .text import deduplicate_claims, deduplicate_documents, detect_conflicts
+
+logger = get_progress_logger()
 
 
 class GraphState(TypedDict, total=False):
@@ -175,6 +178,12 @@ async def run_reasoning_loop(
                 services.settings.max_research_rounds - round_index + 1,
             )
         except Exception as exc:
+            logger.warning(
+                "[%s] Reasoning planner unavailable | round=%d | error=%s",
+                company.name,
+                round_index,
+                type(exc).__name__,
+            )
             decision = ResearchDecision(
                 evidence_goal="Complete baseline research safely",
                 action=ResearchAction.FINISH,
@@ -194,6 +203,11 @@ async def run_reasoning_loop(
             break
 
         if decision.action == ResearchAction.FINISH:
+            logger.info(
+                "[%s] Reasoning complete | round=%d | action=finish",
+                company.name,
+                round_index,
+            )
             trace.append(
                 ResearchTraceStep(
                     company=company.name,
@@ -204,6 +218,13 @@ async def run_reasoning_loop(
             )
             break
 
+        logger.info(
+            "[%s] Reasoning action | round=%d | action=%s | goal=%s",
+            company.name,
+            round_index,
+            decision.action.value,
+            decision.evidence_goal,
+        )
         prior_queries = {
             (step.decision.action, (step.decision.query or "").casefold()) for step in trace
         }
@@ -249,6 +270,15 @@ async def run_reasoning_loop(
                 decision=decision,
                 observation=_build_observation(action_result, len(new_documents), len(new_claims)),
             )
+        )
+        logger.info(
+            "[%s] Reasoning observation | round=%d | new_documents=%d | "
+            "new_claims=%d | failures=%d",
+            company.name,
+            round_index,
+            len(new_documents),
+            len(new_claims),
+            len(action_result.failures),
         )
     return documents, claims, failures, trace
 
@@ -419,6 +449,13 @@ def build_graph(services: AgentServices):
                 continue
             seen.add(key)
             seeds.append(seed)
+        logger.info(
+            "Input validated | target=%s | competitor_seeds=%d/%d | rejected=%d",
+            agent_input.company_name,
+            len(seeds[: agent_input.desired_competitors]),
+            agent_input.desired_competitors,
+            len(failures),
+        )
         return {
             "run_id": state.get("run_id") or uuid.uuid4().hex[:12],
             "competitor_seeds": seeds[: agent_input.desired_competitors],
@@ -428,6 +465,7 @@ def build_graph(services: AgentServices):
 
     async def enrich_target(state: GraphState) -> GraphState:
         agent_input = state["input"]
+        logger.info("Target enrichment started | target=%s", agent_input.company_name)
         seed = CompanySeed(
             name=agent_input.company_name,
             url=agent_input.company_url,
@@ -457,6 +495,13 @@ def build_graph(services: AgentServices):
                 "Target identity remains ambiguous after public research. "
                 "Supply a company URL or one-sentence description."
             )
+        logger.info(
+            "Target resolved | target=%s | category=%s | documents=%d | failures=%d",
+            target.name,
+            target.product_category,
+            len(collected.documents),
+            len(collected.failures),
+        )
         return {
             "target": target,
             "initial_document_ids": [document.document_id for document in collected.documents],
@@ -465,15 +510,27 @@ def build_graph(services: AgentServices):
 
     def route_competitor_intake(state: GraphState) -> str:
         desired = state["input"].desired_competitors
-        return (
+        route = (
             "discover_competitors"
             if len(state["competitor_seeds"]) < desired
             else "prepare_research"
         )
+        logger.info(
+            "Competitor routing | route=%s | supplied=%d | desired=%d",
+            route,
+            len(state["competitor_seeds"]),
+            desired,
+        )
+        return route
 
     async def discover_competitors(state: GraphState) -> GraphState:
         target = state["target"]
         existing = state["competitor_seeds"]
+        logger.info(
+            "Competitor discovery started | target=%s | existing=%d",
+            target.name,
+            len(existing),
+        )
         documents = services.store.get_many(state.get("initial_document_ids", []))
         discovery_failures: list[SourceFailure] = []
         web_source = next(
@@ -516,10 +573,22 @@ def build_graph(services: AgentServices):
             if len(existing) + len(additions) >= state["input"].desired_competitors:
                 break
         if len(existing) + len(additions) < state["input"].desired_competitors:
+            logger.error(
+                "Competitor discovery insufficient | selected=%d | desired=%d | documents=%d",
+                len(existing) + len(additions),
+                state["input"].desired_competitors,
+                len(documents),
+            )
             raise RuntimeError(
                 "Insufficient evidence-backed competitors were discovered. Supply seed competitors "
                 "or configure another search provider."
             )
+        logger.info(
+            "Competitors selected | names=%s | evidence_documents=%d | failures=%d",
+            ", ".join(seed.name for seed in [*existing, *additions]),
+            len(documents),
+            len(discovery_failures),
+        )
         return {
             "competitor_seeds": [*existing, *additions],
             "failures": discovery_failures,
@@ -550,7 +619,12 @@ def build_graph(services: AgentServices):
                     target_users=target.target_users,
                 )
             )
-        return {"companies": [target, *competitors]}
+        companies = [target, *competitors]
+        logger.info(
+            "Parallel research prepared | companies=%s",
+            ", ".join(company.name for company in companies),
+        )
+        return {"companies": companies}
 
     def dispatch_research(state: GraphState):
         return [
@@ -570,6 +644,7 @@ def build_graph(services: AgentServices):
 
     async def research_company(state: GraphState) -> GraphState:
         company = state["job"]
+        logger.info("[%s] Research started", company.name)
         is_target = company.name.casefold() == state["target"].name.casefold()
         if is_target:
             collected = SourceResult(
@@ -613,6 +688,13 @@ def build_graph(services: AgentServices):
                     collected.failures.extend(web_result.failures)
                 collected.documents = deduplicate_documents(collected.documents)
                 services.store.put_many(collected.documents)
+        logger.info(
+            "[%s] Collection complete | documents=%d | failures=%d | sources=%s",
+            profile.name,
+            len(collected.documents),
+            len(collected.failures),
+            ",".join(sorted({document.platform for document in collected.documents})) or "none",
+        )
         try:
             claims = await services.llm.extract_claims(
                 profile, collected.documents
@@ -622,6 +704,11 @@ def build_graph(services: AgentServices):
             collected.failures.append(
                 _llm_failure(profile.name, "baseline claim extraction", exc)
             )
+        logger.info(
+            "[%s] Baseline extraction complete | claims=%d",
+            profile.name,
+            len(claims),
+        )
         documents, claims, research_failures, research_trace = await run_reasoning_loop(
             services,
             profile,
@@ -641,6 +728,14 @@ def build_graph(services: AgentServices):
             source_platforms=sorted({document.platform for document in documents}),
             research_trace=research_trace,
         )
+        logger.info(
+            "[%s] Research complete | documents=%d | claims=%d | failures=%d | rounds=%d",
+            profile.name,
+            len(documents),
+            len(claims),
+            len(research_failures),
+            len(research_trace),
+        )
         return {"company_results": [result], "failures": research_failures}
 
     async def synthesize(state: GraphState) -> GraphState:
@@ -654,6 +749,11 @@ def build_graph(services: AgentServices):
             result.company for result in results if result.company.name.casefold() != target_name
         ]
         claims = deduplicate_claims([claim for result in results for claim in result.claims])
+        logger.info(
+            "Synthesis started | companies=%d | claims=%d",
+            len(results),
+            len(claims),
+        )
         _rekey_claims(claims)
         conflicts = detect_conflicts(claims)
         pain_points = build_pain_points(claims)
@@ -681,6 +781,13 @@ def build_graph(services: AgentServices):
             generated_at=datetime.now(UTC),
         )
         paths = write_reports(result, services.settings.output_dir)
+        logger.info(
+            "Synthesis complete | claims=%d | conflicts=%d | pain_points=%d | outputs=%s",
+            len(claims),
+            len(conflicts),
+            len(pain_points),
+            ", ".join(str(path) for path in paths),
+        )
         return {"final_result": result, "output_paths": [str(path) for path in paths]}
 
     graph = StateGraph(GraphState)
@@ -746,6 +853,7 @@ async def run_agent(agent_input: AgentInput, settings: Settings | None = None) -
     services = AgentServices(settings)
     graph = build_graph(services)
     run_id = uuid.uuid4().hex[:12]
+    logger.info("Graph started | id=%s | target=%s", run_id, agent_input.company_name)
     config = {"configurable": {"thread_id": run_id}}
     state = await graph.ainvoke({"input": agent_input, "run_id": run_id}, config=config)
     return state["final_result"]
