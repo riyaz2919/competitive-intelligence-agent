@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 from pydantic import ValidationError
+from dotenv import load_dotenv
 
 from .config import Settings
 from .graph import run_agent
@@ -25,7 +26,13 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def load_local_environment(env_path: Path = Path(".env")) -> None:
+    """Load local credentials without overriding explicit process environment variables."""
+    load_dotenv(dotenv_path=env_path, override=False)
+
+
 async def async_main() -> int:
+    load_local_environment()
     args = parse_args()
     try:
         payload = json.loads(args.input.read_text(encoding="utf-8"))
