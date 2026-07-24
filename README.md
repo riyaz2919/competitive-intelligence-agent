@@ -300,8 +300,9 @@ It also tests successful Reddit/Hacker News parsing, Bing redirect decoding, pub
 the evidence firewall, substantive comparison rendering, strategic-reference validation, clean Markdown
 references, text-encoding repair, name-only competitor discovery and insufficient-candidate failure,
 answer-first report structure, blocked-source fallback reasoning, and reasoning-round limits.
-The current offline suite contains fifty-one passing tests, including provider-selection cases for
-Gemini, OpenAI and Anthropic plus `.env` credential loading and process-environment precedence.
+The current offline suite contains fifty-two passing tests, including provider-selection cases for
+Gemini, OpenAI and Anthropic, `.env` credential loading and process-environment precedence, and
+clean-clone Playwright browser-path behavior.
 
 ## Operational safeguards
 
@@ -334,5 +335,5 @@ relying only on schema and grounding checks.
 2. Show source-failure logging without a crash.
 3. Open one claim in `evidence.json`; follow its exact quote and URL.
 4. Show a conflict and a domain-wide pain point in `competitive_brief.md`.
-5. Show the fifty-one passing offline tests.
+5. Show the fifty-two passing offline tests.
 6. Briefly show the conditional name-only discovery branch as the stretch feature.
