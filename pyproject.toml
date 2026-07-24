@@ -11,7 +11,6 @@ dependencies = [
   "crawl4ai>=0.7,<1",
   "httpx>=0.27,<1",
   "langchain>=1.1,<2",
-  "langchain-google-genai>=4,<5",
   "langgraph>=1,<2",
   "langgraph-checkpoint-sqlite>=3,<4",
   "pydantic>=2.10,<3",
@@ -21,6 +20,14 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9", "pytest-asyncio>=0.25,<1", "ruff>=0.9,<1"]
+google = ["langchain-google-genai>=4,<5"]
+openai = ["langchain-openai>=1,<2"]
+anthropic = ["langchain-anthropic>=1,<2"]
+all-models = [
+  "langchain-google-genai>=4,<5",
+  "langchain-openai>=1,<2",
+  "langchain-anthropic>=1,<2",
+]
 
 [project.scripts]
 market-gap-agent = "market_gap_agent.cli:main"
@@ -36,4 +43,3 @@ asyncio_mode = "auto"
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-
