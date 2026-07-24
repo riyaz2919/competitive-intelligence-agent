@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 import base64
+import os
+import sys
+from types import ModuleType, SimpleNamespace
 
+from market_gap_agent.config import Settings
+from market_gap_agent.models import CompanyProfile
 from market_gap_agent.sources.crawl4ai_source import (
     Crawl4AIWebSource,
     _DuckDuckGoResultParser,
@@ -111,3 +116,45 @@ def test_parses_duckduckgo_html_result_anchors() -> None:
             "title": "Best Linear alternatives",
         }
     ]
+
+
+async def test_collect_uses_playwright_default_browser_location(
+    tmp_path, monkeypatch
+) -> None:
+    class FakeCrawler:
+        def __init__(self, **kwargs) -> None:
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, traceback) -> None:
+            pass
+
+        async def arun(self, url: str, config):
+            return SimpleNamespace(
+                success=False,
+                markdown="",
+                error_message="synthetic empty page",
+                url=url,
+            )
+
+    fake_crawl4ai = ModuleType("crawl4ai")
+    fake_crawl4ai.AsyncWebCrawler = FakeCrawler
+    fake_crawl4ai.BrowserConfig = lambda **kwargs: SimpleNamespace(**kwargs)
+    fake_crawl4ai.CacheMode = SimpleNamespace(ENABLED="enabled")
+    fake_crawl4ai.CrawlerRunConfig = lambda **kwargs: SimpleNamespace(**kwargs)
+    monkeypatch.setitem(sys.modules, "crawl4ai", fake_crawl4ai)
+    monkeypatch.delenv("PLAYWRIGHT_BROWSERS_PATH", raising=False)
+    monkeypatch.delenv("CRAWL4_AI_BASE_DIRECTORY", raising=False)
+    source = Crawl4AIWebSource(Settings(_env_file=None, data_dir=tmp_path))
+    company = CompanyProfile(
+        name="Example",
+        url="https://example.com",
+        description="Example product",
+    )
+
+    await source.collect(company)
+
+    assert "PLAYWRIGHT_BROWSERS_PATH" not in os.environ
+    assert os.environ["CRAWL4_AI_BASE_DIRECTORY"] == str(tmp_path / "crawl4ai")

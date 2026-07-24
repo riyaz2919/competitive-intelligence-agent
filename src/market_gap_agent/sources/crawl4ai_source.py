@@ -28,9 +28,6 @@ class Crawl4AIWebSource:
         self, company: CompanyProfile, query: str | None = None
     ) -> SourceResult:
         os.environ.setdefault("CRAWL4_AI_BASE_DIRECTORY", str(self.settings.data_dir / "crawl4ai"))
-        os.environ.setdefault(
-            "PLAYWRIGHT_BROWSERS_PATH", str(self.settings.data_dir / "ms-playwright")
-        )
         direct_urls: list[str] = []
         if company.url and query is None:
             direct_urls.append(company.url)
