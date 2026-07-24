@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import time
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -11,6 +12,7 @@ from dotenv import load_dotenv
 from .config import Settings
 from .graph import run_agent
 from .models import AgentInput
+from .progress import configure_progress_logging
 
 
 def parse_args() -> argparse.Namespace:
@@ -33,27 +35,48 @@ def load_local_environment(env_path: Path = Path(".env")) -> None:
 
 async def async_main() -> int:
     load_local_environment()
+    logger = configure_progress_logging()
     args = parse_args()
     try:
         payload = json.loads(args.input.read_text(encoding="utf-8"))
         agent_input = AgentInput.model_validate(payload)
     except (OSError, json.JSONDecodeError, ValidationError) as exc:
-        print(f"Invalid input: {exc}")
+        logger.error("Invalid input | error=%s", exc)
         return 2
 
     settings = Settings()
     settings.apply_mode(args.mode)
     if args.output_dir:
         settings.output_dir = args.output_dir
+    started_at = time.perf_counter()
+    logger.info(
+        "Run requested | mode=%s | target=%s | competitor_seeds=%d",
+        args.mode,
+        agent_input.company_name,
+        len(agent_input.competitors),
+    )
     try:
         result = await run_agent(agent_input, settings)
     except Exception as exc:
-        print(f"Run failed safely: {type(exc).__name__}: {exc}")
+        logger.error(
+            "Run failed safely | duration=%.1fs | error=%s: %s",
+            time.perf_counter() - started_at,
+            type(exc).__name__,
+            exc,
+        )
         return 1
-    print(f"Run {result.run_id} completed")
-    print(f"Mode: {args.mode}")
-    print(settings.output_dir / "competitive_brief.md")
-    print(settings.output_dir / "evidence.json")
+    logger.info(
+        "Run completed | id=%s | duration=%.1fs | claims=%d | failures=%d",
+        result.run_id,
+        time.perf_counter() - started_at,
+        len(result.claims),
+        len(result.failures),
+    )
+    logger.info(
+        "Outputs | report=%s | evidence=%s",
+        settings.output_dir / "competitive_brief.md",
+        settings.output_dir / "evidence.json",
+    )
     return 0
 
 

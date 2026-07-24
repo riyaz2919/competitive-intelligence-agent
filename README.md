@@ -106,6 +106,10 @@ each run.
 recordings. The CLI loads `.env` automatically before initializing the configured provider. An explicit
 environment variable already set by the calling process takes precedence over the value in `.env`.
 
+The CLI prints concise live progress for graph routing, competitor discovery, parallel company
+research, evidence counts, reasoning actions, synthesis and output paths. Progress logs never include
+API keys, raw scraped content, full prompts, model responses or private chain-of-thought.
+
 Reddit's anonymous JSON endpoint is attempted because that is what the assignment requests. Reddit
 deprecated unauthenticated JSON access in May 2026; when it returns a network-security block, the agent
 records the failure and continues without bypassing access controls or fabricating Reddit evidence.
@@ -300,9 +304,9 @@ It also tests successful Reddit/Hacker News parsing, Bing redirect decoding, pub
 the evidence firewall, substantive comparison rendering, strategic-reference validation, clean Markdown
 references, text-encoding repair, name-only competitor discovery and insufficient-candidate failure,
 answer-first report structure, blocked-source fallback reasoning, and reasoning-round limits.
-The current offline suite contains fifty-two passing tests, including provider-selection cases for
+The current offline suite contains fifty-three passing tests, including provider-selection cases for
 Gemini, OpenAI and Anthropic, `.env` credential loading and process-environment precedence, and
-clean-clone Playwright browser-path behavior.
+clean-clone Playwright browser-path behavior plus progress-log formatting.
 
 ## Operational safeguards
 
@@ -335,5 +339,5 @@ relying only on schema and grounding checks.
 2. Show source-failure logging without a crash.
 3. Open one claim in `evidence.json`; follow its exact quote and URL.
 4. Show a conflict and a domain-wide pain point in `competitive_brief.md`.
-5. Show the fifty-two passing offline tests.
+5. Show the fifty-three passing offline tests.
 6. Briefly show the conditional name-only discovery branch as the stretch feature.
