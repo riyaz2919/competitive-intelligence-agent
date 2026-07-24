@@ -1,0 +1,13 @@
+{
+  "company_name": "Linear",
+  "description": "Linear is an issue tracking and product development platform for software teams.",
+  "company_url": "https://linear.app",
+  "competitors": [
+    "Jira",
+    "Asana",
+    "ClickUp",
+    "Monday.com"
+  ],
+  "desired_competitors": 4
+}
+

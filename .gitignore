@@ -1,0 +1,18 @@
+.env
+AI Engineer Assignment.pdf
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.agents/
+tmp/
+*.py[cod]
+data/
+outputs_discovery/
+robustness_outputs/
+outputs/*
+!outputs/.gitkeep
+!outputs/competitive_brief.md
+!outputs/evidence.json
