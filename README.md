@@ -164,6 +164,21 @@ Change `LLM_PROVIDER`, `LLM_MODEL`, and the provider's standard environment vari
 providers; the graph, prompts, evidence validation, and report pipeline remain unchanged. All semantic
 calls use Pydantic structured output, so the selected model must support structured output.
 
+### Provider test status
+
+| Provider | Validation level | Status |
+|---|---|---|
+| Google Gemini (`google_genai`) | Live end-to-end runs with `gemini-3.1-flash-lite`, including seeded competitors, name-only discovery, duplicate inputs and fast mode | Tested |
+| OpenAI (`openai`) | Dependency resolution and mocked provider-selection test | Not live-tested; no OpenAI key was used |
+| Anthropic (`anthropic`) | Dependency resolution and mocked provider-selection test | Not live-tested; no Anthropic key was used |
+
+The committed `outputs/competitive_brief.md` and `outputs/evidence.json` were produced by a live Gemini
+run and passed the deterministic grounding audit. The offline provider test proves that the configured
+provider and model reach LangChain's generic `init_chat_model` boundary. It does not claim successful
+authentication, structured-output compatibility or end-to-end behavior for an untested provider/model
+combination. Users selecting OpenAI or Anthropic should run the test suite and one audited sample run
+with their chosen model before production use. No API keys are committed.
+
 ## Source ingestion, step by step
 
 For the target and each competitor, a parallel research worker:
@@ -284,6 +299,8 @@ It also tests successful Reddit/Hacker News parsing, Bing redirect decoding, pub
 the evidence firewall, substantive comparison rendering, strategic-reference validation, clean Markdown
 references, text-encoding repair, name-only competitor discovery and insufficient-candidate failure,
 answer-first report structure, blocked-source fallback reasoning, and reasoning-round limits.
+The current offline suite contains forty-nine passing tests, including provider-selection cases for
+Gemini, OpenAI and Anthropic.
 
 ## Operational safeguards
 
@@ -316,5 +333,5 @@ relying only on schema and grounding checks.
 2. Show source-failure logging without a crash.
 3. Open one claim in `evidence.json`; follow its exact quote and URL.
 4. Show a conflict and a domain-wide pain point in `competitive_brief.md`.
-5. Show the forty-six passing offline tests.
+5. Show the forty-nine passing offline tests.
 6. Briefly show the conditional name-only discovery branch as the stretch feature.
