@@ -54,7 +54,7 @@ each document truncated to a configured bound.
 ## Requirements
 
 - Python 3.11+
-- A Gemini API key for the default model, or another LangChain-supported provider
+- An API key for Gemini, OpenAI, Anthropic, or another LangChain-supported provider
 - Chromium installed through Crawl4AI/Playwright
 
 ## Installation
@@ -67,19 +67,40 @@ Windows PowerShell:
 
 ```powershell
 .venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,google]"
 crawl4ai-setup
 crawl4ai-doctor
 ```
 
-Copy `.env.example` to `.env` and add the key locally:
+The command above installs the default Gemini integration. Substitute `openai` or `anthropic`, or install
+every bundled provider integration with `python -m pip install -e ".[dev,all-models]"`.
+
+Copy `.env.example` to `.env` and configure one provider:
 
 ```env
-GEMINI_API_KEY=replace_with_your_key
+# Gemini
 LLM_PROVIDER=google_genai
 LLM_MODEL=gemini-3.1-flash-lite
+GOOGLE_API_KEY=replace_with_your_key
 LLM_REQUESTS_PER_MINUTE=10
 ```
+
+Equivalent OpenAI and Anthropic configurations are:
+
+```env
+# OpenAI (install with .[dev,openai])
+LLM_PROVIDER=openai
+LLM_MODEL=gpt-5-mini
+OPENAI_API_KEY=replace_with_your_key
+
+# Anthropic (install with .[dev,anthropic])
+LLM_PROVIDER=anthropic
+LLM_MODEL=claude-sonnet-4-6
+ANTHROPIC_API_KEY=replace_with_your_key
+```
+
+Use a model identifier enabled for your provider account. Only one provider configuration is needed for
+each run.
 
 `.env` is ignored by Git. Never put a real key in input JSON, logs, screenshots, commits, or demo
 recordings.
@@ -131,9 +152,17 @@ minimum of four, despite describing the accepted input as a list of three to fiv
 ## Model-provider configuration
 
 The model boundary uses LangChain's `init_chat_model`; graph and analysis code never import a
-provider-specific class. Change `LLM_PROVIDER`, `LLM_MODEL`, and the provider's standard environment
-variable to switch providers. All semantic calls use Pydantic structured output. Provider portability
-still depends on the selected model supporting structured output.
+provider-specific class. Provider integrations are isolated as installation extras:
+
+| Provider | Install extra | `LLM_PROVIDER` | Credential |
+|---|---|---|---|
+| Google Gemini | `google` | `google_genai` | `GOOGLE_API_KEY` |
+| OpenAI | `openai` | `openai` | `OPENAI_API_KEY` |
+| Anthropic | `anthropic` | `anthropic` | `ANTHROPIC_API_KEY` |
+
+Change `LLM_PROVIDER`, `LLM_MODEL`, and the provider's standard environment variable to switch
+providers; the graph, prompts, evidence validation, and report pipeline remain unchanged. All semantic
+calls use Pydantic structured output, so the selected model must support structured output.
 
 ## Source ingestion, step by step
 
