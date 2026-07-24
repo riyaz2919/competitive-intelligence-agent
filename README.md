@@ -103,7 +103,8 @@ Use a model identifier enabled for your provider account. Only one provider conf
 each run.
 
 `.env` is ignored by Git. Never put a real key in input JSON, logs, screenshots, commits, or demo
-recordings.
+recordings. The CLI loads `.env` automatically before initializing the configured provider. An explicit
+environment variable already set by the calling process takes precedence over the value in `.env`.
 
 Reddit's anonymous JSON endpoint is attempted because that is what the assignment requests. Reddit
 deprecated unauthenticated JSON access in May 2026; when it returns a network-security block, the agent
@@ -299,8 +300,8 @@ It also tests successful Reddit/Hacker News parsing, Bing redirect decoding, pub
 the evidence firewall, substantive comparison rendering, strategic-reference validation, clean Markdown
 references, text-encoding repair, name-only competitor discovery and insufficient-candidate failure,
 answer-first report structure, blocked-source fallback reasoning, and reasoning-round limits.
-The current offline suite contains forty-nine passing tests, including provider-selection cases for
-Gemini, OpenAI and Anthropic.
+The current offline suite contains fifty-one passing tests, including provider-selection cases for
+Gemini, OpenAI and Anthropic plus `.env` credential loading and process-environment precedence.
 
 ## Operational safeguards
 
@@ -333,5 +334,5 @@ relying only on schema and grounding checks.
 2. Show source-failure logging without a crash.
 3. Open one claim in `evidence.json`; follow its exact quote and URL.
 4. Show a conflict and a domain-wide pain point in `competitive_brief.md`.
-5. Show the forty-nine passing offline tests.
+5. Show the fifty-one passing offline tests.
 6. Briefly show the conditional name-only discovery branch as the stretch feature.
